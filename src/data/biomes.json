@@ -1,0 +1,34 @@
+[
+  {
+    "id": "forest",
+    "name": "Forest Glade",
+    "unlockCost": 0,
+    "starterSpecies": "fox",
+    "paletteAccent": "#6ab956",
+    "description": "Soft moss, gentle shade, and cozy clearings."
+  },
+  {
+    "id": "water",
+    "name": "Blue Lagoon",
+    "unlockCost": 30,
+    "starterSpecies": "duck",
+    "paletteAccent": "#4ec2c6",
+    "description": "Warm shallows, wooden docks, and lilypad breezes."
+  },
+  {
+    "id": "desert",
+    "name": "Sunlit Oasis",
+    "unlockCost": 40,
+    "starterSpecies": "camel",
+    "paletteAccent": "#eac27e",
+    "description": "Golden dunes, quiet palms, and cool spring pools."
+  },
+  {
+    "id": "city",
+    "name": "Cozy Town",
+    "unlockCost": 60,
+    "starterSpecies": "cat",
+    "paletteAccent": "#a29cae",
+    "description": "Cobblestone lanes, warm lanterns, and sunny roofs."
+  }
+]

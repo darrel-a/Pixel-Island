@@ -1,0 +1,80 @@
+[
+  {
+    "id": "brush-teeth",
+    "title": "Brush teeth",
+    "category": "Self-Care",
+    "defaultDifficulty": "easy"
+  },
+  {
+    "id": "drink-water",
+    "title": "Drink a glass of water",
+    "category": "Self-Care",
+    "defaultDifficulty": "easy"
+  },
+  {
+    "id": "wash-face",
+    "title": "Splash fresh water on face",
+    "category": "Self-Care",
+    "defaultDifficulty": "easy"
+  },
+  {
+    "id": "eat-nourishing",
+    "title": "Have a small snack or meal",
+    "category": "Self-Care",
+    "defaultDifficulty": "medium"
+  },
+  {
+    "id": "stretch-two",
+    "title": "Gentle 2-minute stretch",
+    "category": "Movement",
+    "defaultDifficulty": "easy"
+  },
+  {
+    "id": "short-walk",
+    "title": "Step outside for fresh air",
+    "category": "Movement",
+    "defaultDifficulty": "medium"
+  },
+  {
+    "id": "exercise-session",
+    "title": "Move your body for 15 minutes",
+    "category": "Movement",
+    "defaultDifficulty": "hard"
+  },
+  {
+    "id": "three-breaths",
+    "title": "Take 3 slow deep breaths",
+    "category": "Mind",
+    "defaultDifficulty": "easy"
+  },
+  {
+    "id": "kind-affirmation",
+    "title": "Say one kind affirmation",
+    "category": "Mind",
+    "defaultDifficulty": "easy"
+  },
+  {
+    "id": "read-pages",
+    "title": "Read 5 peaceful pages",
+    "category": "Mind",
+    "defaultDifficulty": "medium"
+  },
+  {
+    "id": "journal-moment",
+    "title": "Write down one gentle thought",
+    "category": "Mind",
+    "defaultDifficulty": "hard"
+  },
+  {
+    "id": "tidy-spot",
+    "title": "Clear one tiny spot nearby",
+    "category": "Space",
+    "defaultDifficulty": "medium"
+  },
+  {
+    "id": "open-window",
+    "title": "Let fresh light or air in",
+    "category": "Space",
+    "defaultDifficulty": "easy"
+  }
+]

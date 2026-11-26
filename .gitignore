@@ -1,0 +1,36 @@
+# Dependencies & build output
+node_modules/
+dist/
+
+# Local secrets (never commit!)
+.env
+.env.local
+.env.*.local
+
+# Test artifacts
+test-results/
+playwright-report/
+
+# Android / Gradle build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.iml
+
+# iOS / Xcode build outputs
+ios/App/Pods/
+ios/App/build/
+ios/DerivedData/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Non-CC0 reference sheets & raw zip archives
+sprite sheets/*.zip
+sprite sheets/Game Boy Advance*
+
+# OS files
+.DS_Store
+Thumbs.db

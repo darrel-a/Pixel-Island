@@ -1,0 +1,135 @@
+[
+  {
+    "id": "fox",
+    "name": "Pip Fox",
+    "homeBiome": "forest",
+    "unlockCost": 0,
+    "favoriteFood": "berry",
+    "favoriteToy": "yarn",
+    "lines": [
+      "What a calm day to take one small step.",
+      "No rush! Your tail-wagging friend is right here.",
+      "Forest leaves rustle softly whenever you check in."
+    ]
+  },
+  {
+    "id": "bunny",
+    "name": "Clover Bunny",
+    "homeBiome": "forest",
+    "unlockCost": 10,
+    "favoriteFood": "berry",
+    "favoriteToy": "yarn",
+    "lines": [
+      "Hop, hop! Small wins count just as much as big ones.",
+      "I saved a warm patch of clover just for you."
+    ]
+  },
+  {
+    "id": "frog",
+    "name": "Moss Frog",
+    "homeBiome": "forest",
+    "unlockCost": 15,
+    "favoriteFood": "biscuit",
+    "favoriteToy": "feather",
+    "lines": [
+      "Ribbit! Taking a deep breath feels nice, doesn't it?",
+      "Rain or shine, the pond is always welcoming."
+    ]
+  },
+  {
+    "id": "chicken",
+    "name": "Sunny Chick",
+    "homeBiome": "forest",
+    "unlockCost": 20,
+    "favoriteFood": "biscuit",
+    "favoriteToy": "feather",
+    "lines": [
+      "Peep! One little morning routine is plenty.",
+      "Scratching around the glade is so peaceful."
+    ]
+  },
+  {
+    "id": "duck",
+    "name": "Ripple Duck",
+    "homeBiome": "water",
+    "unlockCost": 0,
+    "favoriteFood": "berry",
+    "favoriteToy": "yarn",
+    "lines": [
+      "Quack! Float gently with the current today.",
+      "The lagoon sparkles whenever you arrive!"
+    ]
+  },
+  {
+    "id": "turtle",
+    "name": "Pebble Turtle",
+    "homeBiome": "water",
+    "unlockCost": 18,
+    "favoriteFood": "berry",
+    "favoriteToy": "yarn",
+    "lines": [
+      "Slow and steady is the finest pace of all.",
+      "Take all the time you need—I'm never in a hurry."
+    ]
+  },
+  {
+    "id": "penguin",
+    "name": "Breeze Penguin",
+    "homeBiome": "water",
+    "unlockCost": 24,
+    "favoriteFood": "honey",
+    "favoriteToy": "feather",
+    "lines": [
+      "Waddle on! You showed up, and that matters.",
+      "Cool water splashes keep spirits bright."
+    ]
+  },
+  {
+    "id": "camel",
+    "name": "Dune Camel",
+    "homeBiome": "desert",
+    "unlockCost": 0,
+    "favoriteFood": "honey",
+    "favoriteToy": "yarn",
+    "lines": [
+      "Even across quiet dunes, every step leaves a trail.",
+      "Rest by the oasis whenever your energy dips."
+    ]
+  },
+  {
+    "id": "bat",
+    "name": "Dusk Bat",
+    "homeBiome": "desert",
+    "unlockCost": 22,
+    "favoriteFood": "berry",
+    "favoriteToy": "feather",
+    "lines": [
+      "Evening tasks count too—owl hours are cozy!",
+      "Quiet skies and gentle stars await."
+    ]
+  },
+  {
+    "id": "cat",
+    "name": "Miso Cat",
+    "homeBiome": "city",
+    "unlockCost": 0,
+    "favoriteFood": "biscuit",
+    "favoriteToy": "yarn",
+    "lines": [
+      "Purr... curling up after a tiny task feels great.",
+      "Warm cobblestones and sunny naps await in town."
+    ]
+  },
+  {
+    "id": "pig",
+    "name": "Rosie Pig",
+    "homeBiome": "city",
+    "unlockCost": 26,
+    "favoriteFood": "honey",
+    "favoriteToy": "yarn",
+    "lines": [
+      "Oink! Treats taste sweeter when shared with friends.",
+      "Even tidying one cup makes a cozy corner."
+    ]
+  }
+]

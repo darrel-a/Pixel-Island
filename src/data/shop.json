@@ -1,0 +1,79 @@
+[
+  {
+    "id": "berry",
+    "name": "Forest Berry",
+    "kind": "food",
+    "cost": 1,
+    "icon": "food_berry",
+    "hungerRestore": 28,
+    "energyRestore": 8,
+    "moodRestore": 10,
+    "description": "Sweet wild berry. Restores hunger gently."
+  },
+  {
+    "id": "biscuit",
+    "name": "Warm Biscuit",
+    "kind": "food",
+    "cost": 2,
+    "icon": "token_medium",
+    "hungerRestore": 46,
+    "energyRestore": 14,
+    "moodRestore": 14,
+    "description": "Crunchy snack that wakes sleepy tummies."
+  },
+  {
+    "id": "honey",
+    "name": "Honey Cake",
+    "kind": "food",
+    "cost": 4,
+    "icon": "token_big",
+    "hungerRestore": 70,
+    "energyRestore": 25,
+    "moodRestore": 24,
+    "description": "A sunny feast for big celebrations."
+  },
+  {
+    "id": "yarn",
+    "name": "Cozy Yarn Ball",
+    "kind": "toy",
+    "cost": 3,
+    "icon": "toy_yarn",
+    "hungerRestore": 0,
+    "energyRestore": 0,
+    "moodRestore": 26,
+    "description": "Playtime favorite! Boosts happiness right away."
+  },
+  {
+    "id": "feather",
+    "name": "Breeze Feather",
+    "kind": "toy",
+    "cost": 5,
+    "icon": "fx_sparkle",
+    "hungerRestore": 0,
+    "energyRestore": 5,
+    "moodRestore": 36,
+    "description": "Sparkly toy for extra joyful hops."
+  },
+  {
+    "id": "decor-flowers",
+    "name": "Flower Patch",
+    "kind": "decor",
+    "cost": 4,
+    "icon": "grass_flower",
+    "hungerRestore": 0,
+    "energyRestore": 0,
+    "moodRestore": 0,
+    "description": "Adds blooming blossoms to your island."
+  },
+  {
+    "id": "decor-lantern",
+    "name": "Cozy Lantern",
+    "kind": "decor",
+    "cost": 8,
+    "icon": "lantern_on",
+    "hungerRestore": 0,
+    "energyRestore": 0,
+    "moodRestore": 0,
+    "description": "Glows warmly through dusk and starry nights."
+  }
+]
