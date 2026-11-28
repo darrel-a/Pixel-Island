@@ -54,6 +54,7 @@ export const PetSchema = z.strictObject({
   mood: z.number().int().min(0).max(100),
   state: PetStateSchema,
   careCount: z.number().int().min(0).max(999999),
+  avatarDataUrl: z.string().startsWith('data:image/png;base64,').max(6144).optional(),
 });
 
 export const SettingsSchema = z.strictObject({
@@ -72,6 +73,8 @@ export const GameProgressSchema = z.strictObject({
   displayName: z.string().min(1).max(32),
   islandSeed: z.number().int().min(1).max(2147483647),
   coins: z.number().int().min(0).max(9999999),
+  chestProgress: z.number().int().min(0).max(3).default(0),
+  chestsOpened: z.number().int().min(0).max(999999).default(0),
   streak: z.number().int().min(1).max(99999),
   lastActiveDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   lastTickAt: z.number().int().min(0),

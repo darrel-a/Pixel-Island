@@ -21,7 +21,9 @@ import {
   getSpeciesDef,
 } from './data/catalog.ts';
 import {
+  CHEST_TASK_TARGET,
   addCoins,
+  rollChestReward,
   rollTaskReward,
   spendCoins,
 } from './systems/economy.ts';
@@ -89,6 +91,9 @@ export class IslandPetsApp {
   private dialogue!: DialogueBox;
 
   private sceneBtn!: HTMLButtonElement;
+  private chestBtn!: HTMLButtonElement;
+  private chestLabelEl!: HTMLElement;
+  private muteBtn!: HTMLButtonElement;
   private coinsEl!: HTMLElement;
   private streakEl!: HTMLElement;
 
@@ -261,6 +266,40 @@ export class IslandPetsApp {
     this.coinsEl = el('span', { text: '0' });
     this.streakEl = el('span', { className: 'token-pill', text: 'Day 1' });
 
+    this.chestLabelEl = el('span', { text: `0/${CHEST_TASK_TARGET}` });
+    this.chestBtn = el('button', {
+      className: 'px-btn px-btn-compact',
+      attrs: {
+        type: 'button',
+        'data-testid': 'reward-chest-btn',
+        'aria-label': 'Reward Chest progress',
+      },
+      children: [this.atlases.createIconCanvas('icon_chest', 1), this.chestLabelEl],
+    });
+    this.chestBtn.addEventListener('click', () => this.handleOpenRewardChest());
+
+    this.muteBtn = el('button', {
+      className: 'px-btn px-btn-compact',
+      attrs: {
+        type: 'button',
+        'data-testid': 'hud-mute-btn',
+        'aria-label': 'Toggle sound',
+      },
+      children: [this.atlases.createIconCanvas('icon_sound_on', 1)],
+    });
+    this.muteBtn.addEventListener('click', () => {
+      const nextSound = !this.progress.settings.sound;
+      this.handleUpdateSettings({ sound: nextSound });
+      if (nextSound) {
+        this.sfx.play('tap');
+      }
+    });
+
+    const leftGroup = el('div', {
+      className: 'hud-group',
+      children: [this.sceneBtn, this.chestBtn],
+    });
+
     const tokenGroup = el('div', {
       className: 'hud-group',
       children: [
@@ -270,12 +309,13 @@ export class IslandPetsApp {
           children: [this.atlases.createIconCanvas('icon_coin', 1), this.coinsEl],
         }),
         this.streakEl,
+        this.muteBtn,
       ],
     });
 
     const hudBar = el('header', {
       className: 'hud-bar',
-      children: [this.sceneBtn, tokenGroup],
+      children: [leftGroup, tokenGroup],
     });
 
     // Stage Canvas
@@ -433,6 +473,8 @@ export class IslandPetsApp {
         onPlayPet: (petId, itemId) => this.handlePlayPet(petId, itemId),
         onGentlePet: (petId) => this.handlePetTouch(petId),
         onMovePetBiome: (petId, b) => this.handleMovePetBiome(petId, b),
+        onRenamePet: (petId, nextName) => this.handleRenamePet(petId, nextName),
+        onSetPetAvatar: (petId, dataUrl) => this.handleSetPetAvatar(petId, dataUrl),
       });
     } else if (drawer === 'shop') {
       this.drawerEl = renderShopDexDrawer(this.atlases, this.progress, {
@@ -546,6 +588,7 @@ export class IslandPetsApp {
     const perfNow = performance.now();
     const coinsEarned = rollTaskReward(this.privateTasks.strugglingToday);
     const nextCoins = addCoins(this.progress.coins, coinsEarned);
+    const nextChestProgress = Math.min(CHEST_TASK_TARGET, this.progress.chestProgress + 1);
 
     const nextPets = this.progress.pets.map((p) =>
       p.state === 'hibernating'
@@ -562,6 +605,7 @@ export class IslandPetsApp {
     this.progress = {
       ...this.progress,
       coins: nextCoins,
+      chestProgress: nextChestProgress,
       tasksCompletedTotal: this.progress.tasksCompletedTotal + 1,
       streak: streakRes.streak,
       lastActiveDay: streakRes.lastActiveDay,
@@ -592,10 +636,129 @@ export class IslandPetsApp {
       pt?.x,
       pt?.y
     );
+    this.renderer.spawnFloatingText(
+      `+${coinsEarned}g`,
+      '#ffe46c',
+      this.progress.settings.reducedMotion,
+      perfNow,
+      pt?.x,
+      pt?.y
+    );
+
+    const chestNote =
+      nextChestProgress >= CHEST_TASK_TARGET
+        ? ' Reward Chest is ready—tap it in the top bar!'
+        : ` (Chest ${nextChestProgress}/${CHEST_TASK_TARGET})`;
+    this.sayPrimaryPet(
+      `Yay! Completed "${task.title}" (+${coinsEarned} coins)!${chestNote}`
+    );
+  }
+
+  private handleOpenRewardChest(): void {
+    const perfNow = performance.now();
+    if (this.progress.chestProgress < CHEST_TASK_TARGET) {
+      const rem = CHEST_TASK_TARGET - this.progress.chestProgress;
+      this.sfx.play('tap');
+      this.sayPrimaryPet(
+        `Complete ${rem} more task${rem === 1 ? '' : 's'} to unlock your Reward Chest!`
+      );
+      return;
+    }
+
+    const reward = rollChestReward();
+    const itemDef = getShopItemDef(reward.bonusItemId);
+    const nextCoins = addCoins(this.progress.coins, reward.coins);
+    const nextInv = {
+      ...this.progress.inventory,
+      [reward.bonusItemId]: (this.progress.inventory[reward.bonusItemId] ?? 0) + 1,
+    };
+
+    this.progress = {
+      ...this.progress,
+      coins: nextCoins,
+      chestProgress: 0,
+      chestsOpened: this.progress.chestsOpened + 1,
+      inventory: nextInv,
+    };
+    this.persistAll();
+    this.refreshHud();
+    this.sfx.play('chest');
+
+    const featured = this.getFeaturedPet();
+    const pt = this.renderer.getPetLogicalCenter(featured.id);
+    this.renderer.triggerPetHop(featured.id, perfNow);
+    this.renderer.spawnBurst(
+      'icon_chest_open',
+      2,
+      this.progress.settings.reducedMotion,
+      perfNow,
+      pt?.x,
+      pt?.y
+    );
+    this.renderer.spawnBurst(
+      'icon_coin',
+      6,
+      this.progress.settings.reducedMotion,
+      perfNow,
+      pt?.x,
+      pt?.y
+    );
+    this.renderer.spawnBurst(
+      'fx_heart',
+      3,
+      this.progress.settings.reducedMotion,
+      perfNow,
+      pt?.x,
+      pt?.y
+    );
+    this.renderer.spawnFloatingText(
+      `CHEST +${reward.coins}g!`,
+      '#ffe46c',
+      this.progress.settings.reducedMotion,
+      perfNow,
+      pt?.x,
+      pt?.y
+    );
 
     this.sayPrimaryPet(
-      `Yay! Completed "${task.title}" (+${coinsEarned} coins)! Every little step blooms.`
+      `Reward Chest opened! Found +${reward.coins} coins and a ${itemDef?.name ?? reward.bonusItemId} stored in your chest!`
     );
+  }
+
+  private handleRenamePet(petId: string, nextName: string): void {
+    const clean = nextName.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24);
+    if (!clean) {
+      return;
+    }
+    this.progress = {
+      ...this.progress,
+      pets: this.progress.pets.map((p) => (p.id === petId ? { ...p, name: clean } : p)),
+    };
+    this.sfx.play('pop');
+    this.persistAll();
+    if (this.activeDrawer === 'care') {
+      this.openDrawer('care');
+    }
+    this.sayPrimaryPet(`Nice to meet you! I love my name, ${clean}!`);
+  }
+
+  private handleSetPetAvatar(petId: string, dataUrl: string | undefined): void {
+    this.progress = {
+      ...this.progress,
+      pets: this.progress.pets.map((p) => {
+        if (p.id !== petId) return p;
+        if (!dataUrl) {
+          const { avatarDataUrl: _removed, ...rest } = p;
+          return rest;
+        }
+        return { ...p, avatarDataUrl: dataUrl };
+      }),
+    };
+    this.sfx.play('pop');
+    this.persistAll();
+    if (this.activeDrawer === 'care') {
+      this.openDrawer('care');
+    }
   }
 
   private handleToggleStruggling(nextVal: boolean): void {
@@ -691,12 +854,22 @@ export class IslandPetsApp {
     this.persistAll();
     this.openDrawer('care');
 
+    const perfNow = performance.now();
     const pt = this.renderer.getPetLogicalCenter(petId);
+    this.renderer.triggerPetHop(petId, perfNow);
     this.renderer.spawnBurst(
       'fx_heart',
       3,
       this.progress.settings.reducedMotion,
-      performance.now(),
+      perfNow,
+      pt?.x,
+      pt?.y
+    );
+    this.renderer.spawnFloatingText(
+      isFav ? `FAV! +${item.hungerRestore}` : `+${item.hungerRestore} ♥`,
+      '#9ff498',
+      this.progress.settings.reducedMotion,
+      perfNow,
       pt?.x,
       pt?.y
     );
@@ -890,8 +1063,11 @@ export class IslandPetsApp {
     };
     this.persistAll();
     this.applySettingsToDocument();
+    this.refreshHud();
     this.sfx.play('tap');
-    this.openDrawer('settings');
+    if (this.activeDrawer === 'settings') {
+      this.openDrawer('settings');
+    }
   }
 
   private handleResetSave(): void {
@@ -922,6 +1098,25 @@ export class IslandPetsApp {
       this.scene === 'habitat' ? 'Map' : 'Island';
     this.coinsEl.textContent = String(this.progress.coins);
     this.streakEl.textContent = `Day ${this.progress.streak}`;
+
+    const ready = this.progress.chestProgress >= CHEST_TASK_TARGET;
+    this.chestBtn.classList.toggle('chest-ready', ready);
+    this.chestLabelEl.textContent = ready
+      ? 'OPEN!'
+      : `${this.progress.chestProgress}/${CHEST_TASK_TARGET}`;
+    this.chestBtn.setAttribute(
+      'aria-label',
+      ready
+        ? 'Open Reward Chest'
+        : `Reward Chest ${this.progress.chestProgress} of ${CHEST_TASK_TARGET}`
+    );
+
+    const soundOn = this.progress.settings.sound;
+    this.muteBtn.replaceChildren(
+      this.atlases.createIconCanvas(soundOn ? 'icon_sound_on' : 'icon_sound_off', 1)
+    );
+    this.muteBtn.setAttribute('aria-pressed', String(!soundOn));
+    this.muteBtn.setAttribute('aria-label', soundOn ? 'Mute sound' : 'Unmute sound');
   }
 
   private getFeaturedPet(): PetEntity {
@@ -947,11 +1142,16 @@ export class IslandPetsApp {
   }
 
   private bindLifecycle(): void {
+    const flushOnPause = (): void => {
+      this.stopLoop();
+      this.progress = { ...this.progress, lastTickAt: Date.now() };
+      this.persistAll();
+    };
+
+    window.addEventListener('pagehide', flushOnPause);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        this.stopLoop();
-        this.progress = { ...this.progress, lastTickAt: Date.now() };
-        this.persistAll();
+        flushOnPause();
       } else {
         const now = Date.now();
         this.progress = {
@@ -981,23 +1181,33 @@ export class IslandPetsApp {
       const dtMs = nowMs - this.lastFrameMs;
       this.lastFrameMs = nowMs;
 
-      // Periodic 30s needs tick while open
+      // Periodic 30s needs tick while open (skip storage write when unchanged in Gentle Mode)
       const realNow = Date.now();
       if (realNow - this.lastNeedsTickMs >= 30_000) {
-        this.progress = {
-          ...this.progress,
-          pets: this.progress.pets.map((p) =>
-            advancePetNeeds(
-              p,
-              this.progress.lastTickAt,
-              realNow,
-              this.progress.settings.gentleMode
-            )
-          ),
-          lastTickAt: realNow,
-        };
+        const nextPets = this.progress.pets.map((p) =>
+          advancePetNeeds(
+            p,
+            this.progress.lastTickAt,
+            realNow,
+            this.progress.settings.gentleMode
+          )
+        );
+        const changed = nextPets.some(
+          (np, idx) =>
+            np.hunger !== this.progress.pets[idx]?.hunger ||
+            np.energy !== this.progress.pets[idx]?.energy ||
+            np.mood !== this.progress.pets[idx]?.mood ||
+            np.state !== this.progress.pets[idx]?.state
+        );
         this.lastNeedsTickMs = realNow;
-        this.persistAll();
+        if (changed) {
+          this.progress = {
+            ...this.progress,
+            pets: nextPets,
+            lastTickAt: realNow,
+          };
+          this.persistAll();
+        }
       }
 
       this.renderer.update(this.progress, this.scene, dtMs, nowMs);

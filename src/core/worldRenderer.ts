@@ -26,6 +26,16 @@ interface Particle {
   expiresAtMs: number;
 }
 
+interface FloatingText {
+  active: boolean;
+  text: string;
+  color: string;
+  x: number;
+  y: number;
+  vy: number;
+  expiresAtMs: number;
+}
+
 export interface CanvasHitResult {
   kind: 'pet' | 'biome' | 'ground';
   id?: string;
@@ -34,6 +44,7 @@ export interface CanvasHitResult {
 const CORE_W = 176; // 11 tiles × 16px
 const CORE_H = 176; // 11 tiles × 16px
 const MAX_PARTICLES = 40;
+const MAX_FLOATING_TEXTS = 12;
 
 const WORLD_QUADRANTS: Readonly<
   Record<BiomeId, { tx: number; ty: number; w: number; h: number }>
@@ -58,12 +69,23 @@ export class IslandRenderer {
     vy: 0,
     expiresAtMs: 0,
   }));
+  private floatingTexts: FloatingText[] = Array.from({ length: MAX_FLOATING_TEXTS }, () => ({
+    active: false,
+    text: '',
+    color: '#ffe46c',
+    x: 0,
+    y: 0,
+    vy: -18,
+    expiresAtMs: 0,
+  }));
 
   private scale = 2;
   private logicalW = CORE_W;
   private logicalH = CORE_H;
   private islandOx = 0;
   private islandOy = 0;
+  private cachedMaskKey = '';
+  private cachedMask: boolean[][] | null = null;
 
   constructor(canvas: HTMLCanvasElement, atlases: GameAtlases) {
     this.canvas = canvas;
@@ -219,6 +241,39 @@ export class IslandRenderer {
       p.x += p.vx * dtSec;
       p.y += p.vy * dtSec;
     }
+
+    // Update floating pixel text popups
+    for (const ft of this.floatingTexts) {
+      if (!ft.active) {
+        continue;
+      }
+      if (nowMs >= ft.expiresAtMs) {
+        ft.active = false;
+        continue;
+      }
+      ft.y += ft.vy * dtSec;
+    }
+  }
+
+  spawnFloatingText(
+    text: string,
+    color: string,
+    reducedMotion: boolean,
+    nowMs: number,
+    originX?: number,
+    originY?: number
+  ): void {
+    const slot = this.floatingTexts.find((f) => !f.active) ?? this.floatingTexts[0];
+    if (!slot) {
+      return;
+    }
+    slot.active = true;
+    slot.text = text;
+    slot.color = color;
+    slot.x = (originX ?? this.islandOx + CORE_W / 2) + 8;
+    slot.y = (originY ?? this.islandOy + CORE_H / 2) - 4;
+    slot.vy = reducedMotion ? 0 : -18;
+    slot.expiresAtMs = nowMs + 950;
   }
 
   render(progress: GameProgress, scene: SceneMode, nowMs: number): void {
@@ -339,6 +394,11 @@ export class IslandRenderer {
    * Smoothed to guarantee 100% clean Majadroid coastline auto-tiling with no 1-tile spikes.
    */
   private buildIslandMask(seed: number, biome: BiomeId): boolean[][] {
+    const cacheKey = `${seed}:${biome}`;
+    if (this.cachedMask && this.cachedMaskKey === cacheKey) {
+      return this.cachedMask;
+    }
+
     const biomeOffset =
       biome === 'forest' ? 17 : biome === 'water' ? 53 : biome === 'desert' ? 97 : 149;
     const rng = this.seededRand(seed + biomeOffset);
@@ -402,6 +462,8 @@ export class IslandRenderer {
       }
     }
 
+    this.cachedMaskKey = cacheKey;
+    this.cachedMask = land;
     return land;
   }
 
@@ -749,11 +811,15 @@ export class IslandRenderer {
           ? 'walk'
           : 'idle';
 
-      // Subtle 1px hop when petted (suppressed if reducedMotion)
+      // Subtle 1px idle breathing bounce + 5px hop when petted (suppressed if reducedMotion)
       let hopY = 0;
-      if (!progress.settings.reducedMotion && nowMs < actor.hopUntilMs) {
-        const phase = (actor.hopUntilMs - nowMs) / 420;
-        hopY = -Math.round(Math.sin(phase * Math.PI) * 5);
+      if (!progress.settings.reducedMotion) {
+        if (nowMs < actor.hopUntilMs) {
+          const phase = (actor.hopUntilMs - nowMs) / 420;
+          hopY = -Math.round(Math.sin(phase * Math.PI) * 5);
+        } else if (!resting && !moving) {
+          hopY = Math.sin(nowMs / 360 + actor.x) > 0.65 ? -1 : 0;
+        }
       }
 
       const drawX = this.islandOx + actor.x;
@@ -824,6 +890,24 @@ export class IslandRenderer {
         continue;
       }
       this.atlases.drawWorldTile(ctx, p.sprite, p.x, p.y);
+    }
+
+    // Crisp 32-bit GBA outlined floating text popups (+5g, +28 ♥, CHEST!)
+    ctx.font = 'bold 8px monospace';
+    ctx.textAlign = 'center';
+    for (const ft of this.floatingTexts) {
+      if (!ft.active) {
+        continue;
+      }
+      const rx = Math.round(ft.x);
+      const ry = Math.round(ft.y);
+      ctx.fillStyle = '#261a26';
+      ctx.fillText(ft.text, rx - 1, ry);
+      ctx.fillText(ft.text, rx + 1, ry);
+      ctx.fillText(ft.text, rx, ry - 1);
+      ctx.fillText(ft.text, rx, ry + 1);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, rx, ry);
     }
   }
 }

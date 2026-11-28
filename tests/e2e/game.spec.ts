@@ -75,11 +75,28 @@ test.describe('Island Pets Portrait & Accessibility E2E', () => {
 
     await page.screenshot({ path: 'test-results/portrait-tasks.png' });
 
-    // Complete starter task & verify single coin currency increased by random reward (starting 5 -> >= 7)
+    // Complete 3 tasks -> verify single coin currency grows and Reward Chest unlocks (3/3 OPEN!)
     await page.getByTestId('complete-task-brush-teeth').click();
-    const coinText = await page.getByTestId('coin-pill').innerText();
-    expect(Number.parseInt(coinText.trim(), 10)).toBeGreaterThanOrEqual(7);
-    await expect(page.getByLabel('Pet dialogue box')).toContainText('Brush teeth');
+    const afterOne = Number.parseInt((await page.getByTestId('coin-pill').innerText()).trim(), 10);
+    expect(afterOne).toBeGreaterThanOrEqual(7);
+    await expect(page.getByTestId('reward-chest-btn')).toContainText('1/3');
+
+    await page.getByTestId('nav-tasks').click();
+    await page.getByTestId('complete-task-drink-water').click();
+    await page.getByTestId('nav-tasks').click();
+    await page.getByTestId('complete-task-wash-face').click();
+    await expect(page.getByTestId('reward-chest-btn')).toContainText('OPEN!');
+
+    // Open Reward Chest -> confirm bonus coins awarded and counter resets to 0/3
+    const beforeChest = Number.parseInt((await page.getByTestId('coin-pill').innerText()).trim(), 10);
+    await page.getByTestId('reward-chest-btn').click();
+    const afterChest = Number.parseInt((await page.getByTestId('coin-pill').innerText()).trim(), 10);
+    expect(afterChest).toBeGreaterThanOrEqual(beforeChest + 5);
+    await expect(page.getByTestId('reward-chest-btn')).toContainText('0/3');
+
+    // Toggle quick HUD Mute button cleanly without opening Settings
+    await page.getByTestId('hud-mute-btn').click();
+    await expect(page.getByTestId('hud-mute-btn')).toHaveAttribute('aria-pressed', 'true');
 
     // Toggle World Map view and verify Majadroid archipelago renders cleanly
     await page.getByTestId('toggle-scene-btn').click();
@@ -94,9 +111,13 @@ test.describe('Island Pets Portrait & Accessibility E2E', () => {
     await page.screenshot({ path: 'test-results/portrait-dex.png' });
     await page.getByRole('button', { name: 'Close' }).click();
 
-    // Check Storage Chest & tap collected food directly to feed pet
+    // Check Storage Chest -> rename companion + tap collected food directly to feed pet
     await page.getByTestId('nav-care').click();
     await expect(page.getByRole('dialog', { name: 'Storage chest' })).toBeVisible();
+    await page.getByTestId('toggle-customize-pet-btn').click();
+    await page.getByTestId('rename-pet-input').fill('Mochi');
+    await page.getByTestId('save-pet-name-btn').click();
+    await expect(page.getByTestId('active-pet-heading')).toContainText('Mochi');
     await expect(page.getByTestId('storage-item-berry')).toBeVisible();
     await page.getByTestId('storage-item-berry').click();
     await page.screenshot({ path: 'test-results/portrait-care.png' });
@@ -116,10 +137,22 @@ test.describe('Island Pets Portrait & Accessibility E2E', () => {
     await page.screenshot({ path: 'test-results/portrait-settings.png' });
     await page.getByRole('button', { name: 'Close' }).click();
 
+    // Reload page and confirm coins, custom pet name, mute state, and skipped onboarding persist
+    const coinsBeforeReload = (await page.getByTestId('coin-pill').innerText()).trim();
+    await page.reload();
+    await expect(page.getByTestId('onboarding-overlay')).toHaveCount(0);
+    await expect(page.getByTestId('coin-pill')).toHaveText(coinsBeforeReload);
+    await expect(page.getByTestId('hud-mute-btn')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('nav-care').click();
+    await expect(page.getByTestId('active-pet-heading')).toContainText('Mochi');
+    await page.getByRole('button', { name: 'Close' }).click();
+
     expect(consoleErrors).toEqual([]);
   });
 
-  test('adapts cleanly to landscape without horizontal overflow', async ({ page }) => {
+  test('adapts cleanly to landscape and wide desktop without horizontal overflow', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto('/');
     await expect(page.getByTestId('game-canvas')).toBeVisible();
@@ -127,5 +160,16 @@ test.describe('Island Pets Portrait & Accessibility E2E', () => {
       () => document.documentElement.scrollWidth > window.innerWidth
     );
     expect(overflow).toBe(false);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const desktopMetrics = await page.evaluate(() => {
+      const shell = document.querySelector('.app-shell')!.getBoundingClientRect();
+      return {
+        overflow: document.documentElement.scrollWidth > window.innerWidth,
+        centeredWidth: Math.round(shell.width),
+      };
+    });
+    expect(desktopMetrics.overflow).toBe(false);
+    expect(desktopMetrics.centeredWidth).toBeLessThanOrEqual(1040);
   });
 });

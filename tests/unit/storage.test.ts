@@ -78,4 +78,39 @@ describe('storage & security schemas', () => {
     expect(snapshotJson).not.toContain('customTasks');
     expect(snapshotJson).not.toContain('mood');
   });
+
+  it('auto-migrates legacy multi-token saves and legacy customTasks without wiping progress', () => {
+    const store = createMemoryStorage();
+    const base = createDefaultProgress(1_700_000_000_000);
+    const legacyProgress = {
+      ...base,
+      tokens: { small: 2, medium: 1, big: 1 }, // 2 + 3 + 6 = 11 coins
+    } as Record<string, unknown>;
+    delete legacyProgress['coins'];
+    delete legacyProgress['islandSeed'];
+    delete legacyProgress['chestProgress'];
+    delete legacyProgress['chestsOpened'];
+    store.setItem(PROGRESS_KEY, JSON.stringify(legacyProgress));
+
+    store.setItem(
+      PRIVATE_TASKS_KEY,
+      JSON.stringify({
+        version: 1,
+        customTasks: [
+          { id: 'old-1', title: 'Old task', category: 'Mind', defaultDifficulty: 'medium' },
+        ],
+        strugglingToday: false,
+        strugglingDate: null,
+      })
+    );
+
+    const loadedProg = loadProgress(store, 1_700_000_000_000);
+    expect(loadedProg.wasCorrupted).toBe(false);
+    expect(loadedProg.data.coins).toBe(11);
+    expect(loadedProg.data.chestProgress).toBe(0);
+    expect(loadedProg.data.islandSeed).toBeGreaterThanOrEqual(1);
+
+    const loadedTasks = loadPrivateTasks(store);
+    expect(loadedTasks.data.customTasks[0]?.title).toBe('Old task');
+  });
 });

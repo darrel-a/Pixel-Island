@@ -1,7 +1,8 @@
 import type { GameAtlases } from '../core/atlas.ts';
+import { photoFileToPixelDataUrl } from '../core/pixelPhoto.ts';
 import type { GameProgress } from '../core/schema.ts';
 import { getBiomeDef, getSpeciesDef, SHOP_ITEMS } from '../data/catalog.ts';
-import type { BiomeId } from '../systems/petNeeds.ts';
+import { getEffectiveMood, type BiomeId } from '../systems/petNeeds.ts';
 import { el } from './domSafe.ts';
 
 export interface CareDrawerCallbacks {
@@ -10,6 +11,8 @@ export interface CareDrawerCallbacks {
   onPlayPet: (petId: string, itemId: string) => void;
   onGentlePet: (petId: string) => void;
   onMovePetBiome: (petId: string, biome: BiomeId) => void;
+  onRenamePet: (petId: string, nextName: string) => void;
+  onSetPetAvatar: (petId: string, dataUrl: string | undefined) => void;
 }
 
 export function renderCareDrawer(
@@ -20,6 +23,7 @@ export function renderCareDrawer(
   const defaultPet =
     progress.pets.find((p) => p.currentBiome === progress.activeBiome) ?? progress.pets[0]!;
   let selectedPetId = defaultPet.id;
+  let showCustomize = false;
 
   const backdrop = el('div', {
     className: 'drawer-backdrop',
@@ -39,8 +43,8 @@ export function renderCareDrawer(
     body.replaceChildren();
     const activePet = progress.pets.find((p) => p.id === selectedPetId) ?? progress.pets[0]!;
     const sp = getSpeciesDef(activePet.species);
+    const effMood = getEffectiveMood(activePet);
 
-    // Pet selector chips when player owns multiple pets
     if (progress.pets.length > 1) {
       const selectorRow = el('div', { className: 'chip-row' });
       for (const pet of progress.pets) {
@@ -58,13 +62,52 @@ export function renderCareDrawer(
       body.appendChild(selectorRow);
     }
 
-    // Active pet quick status card
+    // Hibernation failsafe banner (never permadeath — always gently recoverable)
+    if (activePet.state === 'hibernating') {
+      body.appendChild(
+        el('div', {
+          className: 'banner-soft',
+          attrs: { 'data-testid': 'hibernation-banner' },
+          children: [
+            el('span', {
+              className: 'muted-note',
+              text: `${activePet.name} is safely hibernating. Tap any snack below or complete 1 task to wake them right up!`,
+            }),
+          ],
+        })
+      );
+    }
+
+    // Companion portrait (custom 24x24 pixel photo badge or default species sprite)
+    const portrait: HTMLElement = activePet.avatarDataUrl
+      ? el('img', {
+          className: 'pixel-icon',
+          attrs: {
+            src: activePet.avatarDataUrl,
+            width: '48',
+            height: '48',
+            alt: `${activePet.name} custom pixel portrait`,
+            'data-testid': 'custom-pet-avatar',
+          },
+        })
+      : atlases.createPetIconCanvas(activePet.species, 2);
+
     const petBtn = el('button', {
       className: 'px-btn px-btn-accent',
       text: 'Pet',
-      attrs: { type: 'button' },
+      attrs: { type: 'button', 'data-testid': 'pet-interact-btn' },
     });
     petBtn.addEventListener('click', () => callbacks.onGentlePet(activePet.id));
+
+    const editBtn = el('button', {
+      className: 'px-btn px-btn-compact',
+      text: showCustomize ? 'Hide' : 'Edit',
+      attrs: { type: 'button', 'data-testid': 'toggle-customize-pet-btn' },
+    });
+    editBtn.addEventListener('click', () => {
+      showCustomize = !showCustomize;
+      renderBody();
+    });
 
     const makeMeter = (label: string, val: number, cls: string): HTMLElement =>
       el('div', {
@@ -84,19 +127,112 @@ export function renderCareDrawer(
       el('div', {
         className: 'card-row',
         children: [
-          atlases.createPetIconCanvas(activePet.species, 2),
+          portrait,
           el('div', {
             className: 'card-col',
             children: [
-              el('strong', { text: `${activePet.name} (${sp?.name ?? activePet.species})` }),
+              el('strong', {
+                text: `${activePet.name} (${sp?.name ?? activePet.species})`,
+                attrs: { 'data-testid': 'active-pet-heading' },
+              }),
+              el('span', {
+                className: 'muted-note',
+                text: `State: ${activePet.state} · Care: ${activePet.careCount}`,
+              }),
               makeMeter('Hunger', activePet.hunger, 'meter-fill-green'),
-              makeMeter('Mood', activePet.mood, 'meter-fill-amber'),
+              makeMeter('Mood', effMood, 'meter-fill-amber'),
             ],
           }),
-          petBtn,
+          el('div', { className: 'chip-row', children: [petBtn, editBtn] }),
         ],
       })
     );
+
+    // Optional inline Critter Renaming + Client-Side 24x24 Photo-to-Pixel Badge
+    if (showCustomize) {
+      const nameInput = el('input', {
+        className: 'px-input',
+        attrs: {
+          type: 'text',
+          maxlength: '24',
+          value: activePet.name,
+          placeholder: 'Companion name...',
+          'aria-label': 'Rename companion',
+          'data-testid': 'rename-pet-input',
+        },
+      });
+      const saveNameBtn = el('button', {
+        className: 'px-btn px-btn-primary',
+        text: 'Save',
+        attrs: { type: 'button', 'data-testid': 'save-pet-name-btn' },
+      });
+      saveNameBtn.addEventListener('click', () => {
+        const clean = nameInput.value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24);
+        if (clean) {
+          callbacks.onRenamePet(activePet.id, clean);
+        }
+      });
+
+      const photoStatus = el('span', {
+        className: 'muted-note',
+        attrs: { role: 'status', 'data-testid': 'photo-pixel-status' },
+        text: 'Optional: pick a photo (PNG/JPG/WebP, max 5 MB) to downscale into a 24×24 pixel badge locally.',
+      });
+      const fileInput = el('input', {
+        attrs: {
+          type: 'file',
+          accept: 'image/png,image/jpeg,image/webp',
+          'aria-label': 'Upload photo for 24x24 pixel portrait',
+          'data-testid': 'pet-photo-input',
+          style: 'display: none',
+        },
+      });
+      const pickPhotoBtn = el('button', {
+        className: 'px-btn px-btn-blue px-btn-compact',
+        text: 'Pixel Photo',
+        attrs: { type: 'button', 'data-testid': 'pick-pet-photo-btn' },
+      });
+      pickPhotoBtn.addEventListener('click', () => fileInput.click());
+
+      fileInput.addEventListener('change', async () => {
+        const file = fileInput.files?.[0] ?? null;
+        const res = await photoFileToPixelDataUrl(file);
+        photoStatus.textContent = res.message;
+        if (res.ok && res.dataUrl) {
+          callbacks.onSetPetAvatar(activePet.id, res.dataUrl);
+        }
+        fileInput.value = '';
+      });
+
+      const photoActions: HTMLElement[] = [pickPhotoBtn, fileInput];
+      if (activePet.avatarDataUrl) {
+        const clearPhotoBtn = el('button', {
+          className: 'px-btn px-btn-compact',
+          text: 'Reset Sprite',
+          attrs: { type: 'button', 'data-testid': 'reset-pet-photo-btn' },
+        });
+        clearPhotoBtn.addEventListener('click', () => callbacks.onSetPetAvatar(activePet.id, undefined));
+        photoActions.push(clearPhotoBtn);
+      }
+
+      body.appendChild(
+        el('div', {
+          className: 'card-row',
+          attrs: { 'data-testid': 'pet-customize-panel' },
+          children: [
+            el('div', {
+              className: 'card-col',
+              children: [
+                el('strong', { text: 'Inspect & Customize Companion' }),
+                el('div', { className: 'chip-row', children: [nameInput, saveNameBtn] }),
+                photoStatus,
+                el('div', { className: 'chip-row', children: photoActions }),
+              ],
+            }),
+          ],
+        })
+      );
+    }
 
     // Tappable Food & Toy Storage Grid — tap any collected food to feed your pet directly!
     body.appendChild(
@@ -114,7 +250,7 @@ export function renderCareDrawer(
           children: [
             el('span', {
               className: 'muted-note',
-              text: 'Your storage chest is empty. Visit the Shop to buy food and toys!',
+              text: 'Your storage chest is empty. Complete 3 tasks for a Reward Chest or visit the Shop!',
             }),
           ],
         })
@@ -158,7 +294,6 @@ export function renderCareDrawer(
       body.appendChild(grid);
     }
 
-    // Move pet between unlocked islands if > 1 unlocked
     if (progress.unlockedBiomes.length > 1) {
       const moveRow = el('div', { className: 'chip-row' });
       for (const bId of progress.unlockedBiomes) {

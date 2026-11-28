@@ -679,6 +679,66 @@ def draw_world_tiles() -> Dict[str, List[List[RGBA]]]:
     draw_rect_t(tk, 5, 12, 9, 12, (120, 114, 136))
     tiles["icon_tasks"] = tk
 
+    # Open Treasure Chest Icon (for chest burst & opened state)
+    co = tile_blank()
+    draw_rect_t(co, 2, 1, 13, 6, OUTLINE)
+    draw_rect_t(co, 3, 2, 12, 5, (196, 128, 64))
+    draw_rect_t(co, 3, 2, 12, 3, (226, 166, 92))
+    draw_rect_t(co, 2, 7, 13, 14, OUTLINE)
+    draw_rect_t(co, 3, 8, 12, 13, (154, 96, 48))
+    draw_rect_t(co, 4, 6, 11, 8, (255, 228, 96))  # Golden treasure glow
+    set_px(co, 7, 5, WHITE)
+    set_px(co, 9, 6, WHITE)
+    tiles["icon_chest_open"] = co
+
+    # Pixelated Sound On / Off Icons
+    son = tile_blank()
+    draw_rect_t(son, 2, 6, 5, 10, OUTLINE)
+    draw_rect_t(son, 3, 7, 5, 9, (214, 220, 230))
+    for i in range(4):
+        draw_rect_t(son, 6 + i, max(3, 6 - i), 6 + i, min(13, 10 + i), OUTLINE)
+        if i < 3:
+            draw_rect_t(son, 6 + i, max(4, 7 - i), 6 + i, min(12, 9 + i), (180, 190, 206))
+    draw_rect_t(son, 11, 6, 11, 10, (72, 168, 84))
+    draw_rect_t(son, 13, 4, 13, 12, (72, 168, 84))
+    tiles["icon_sound_on"] = son
+
+    soff = tile_blank()
+    draw_rect_t(soff, 2, 6, 5, 10, OUTLINE)
+    draw_rect_t(soff, 3, 7, 5, 9, (170, 174, 186))
+    for i in range(4):
+        draw_rect_t(soff, 6 + i, max(3, 6 - i), 6 + i, min(13, 10 + i), OUTLINE)
+        if i < 3:
+            draw_rect_t(soff, 6 + i, max(4, 7 - i), 6 + i, min(12, 9 + i), (146, 150, 164))
+    for d in range(5):
+        set_px(soff, 10 + d, 6 + d, (216, 72, 72))
+        set_px(soff, 14 - d, 6 + d, (216, 72, 72))
+    tiles["icon_sound_off"] = soff
+
+    # Dedicated Food Icons: Warm Biscuit & Honey Cake
+    fb = tile_blank()
+    for y in range(3, 13):
+        for x in range(3, 13):
+            d = (x - 7.5) ** 2 + (y - 7.5) ** 2
+            if d <= 20.0:
+                set_px(fb, x, y, (232, 184, 112) if x + y < 16 else (196, 142, 78))
+            elif d <= 28.0:
+                set_px(fb, x, y, OUTLINE)
+    for cx, cy in ((6, 6), (9, 7), (7, 10), (10, 9)):
+        set_px(fb, cx, cy, (112, 68, 42))
+    tiles["food_biscuit"] = fb
+
+    fh = tile_blank()
+    draw_rect_t(fh, 3, 6, 12, 13, OUTLINE)
+    draw_rect_t(fh, 4, 7, 11, 12, (242, 198, 96))
+    draw_rect_t(fh, 4, 10, 11, 12, (216, 156, 60))
+    draw_rect_t(fh, 3, 4, 12, 7, OUTLINE)
+    draw_rect_t(fh, 4, 5, 11, 6, (255, 224, 96))
+    set_px(fh, 5, 7, (255, 224, 96))
+    set_px(fh, 9, 8, (255, 224, 96))
+    draw_rect_t(fh, 7, 2, 8, 4, (232, 76, 86))  # Berry on top
+    tiles["food_honey"] = fh
+
     # Cozy Nature Bush (matched to Majadroid grass palette)
     bu = tile_blank()
     for y in range(4, 15):

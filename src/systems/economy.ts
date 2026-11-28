@@ -1,3 +1,17 @@
+export const CHEST_TASK_TARGET = 3;
+
+export interface ChestReward {
+  coins: number;
+  bonusItemId: 'berry' | 'biscuit' | 'honey' | 'yarn';
+}
+
+const CHEST_LOOT_TABLE: readonly ChestReward['bonusItemId'][] = [
+  'berry',
+  'biscuit',
+  'honey',
+  'yarn',
+];
+
 export function clampNonNegInt(value: number): number {
   if (!Number.isFinite(value) || value <= 0) {
     return 0;
@@ -29,4 +43,15 @@ export function rollTaskReward(
 ): number {
   const roll = Math.floor(Math.max(0, Math.min(0.999999, rng())) * 5) + 2; // 2..6
   return strugglingToday ? roll + 1 : roll;
+}
+
+/**
+ * Opening a 3-task Reward Chest awards 5..10 bonus coins + a random food/toy for Storage.
+ */
+export function rollChestReward(rng: () => number = Math.random): ChestReward {
+  const r1 = Math.max(0, Math.min(0.999999, rng()));
+  const r2 = Math.max(0, Math.min(0.999999, rng()));
+  const coins = Math.floor(r1 * 6) + 5; // 5..10
+  const bonusItemId = CHEST_LOOT_TABLE[Math.floor(r2 * CHEST_LOOT_TABLE.length)] ?? 'berry';
+  return { coins, bonusItemId };
 }

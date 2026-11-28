@@ -34,6 +34,8 @@ export function createDefaultProgress(nowMs = Date.now()): GameProgress {
     displayName: generateCalmDisplayName(),
     islandSeed: Math.max(1, Math.floor(Math.random() * 2_000_000_000)),
     coins: 5,
+    chestProgress: 0,
+    chestsOpened: 0,
     streak: 1,
     lastActiveDay: today,
     lastTickAt: nowMs,
@@ -82,9 +84,54 @@ export function createDefaultPrivateTasks(): PrivateTasks {
   };
 }
 
+function migrateLegacyProgress(data: unknown): unknown {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return data;
+  }
+  const obj = { ...(data as Record<string, unknown>) };
+  // Migrate pre-single-currency `tokens: { small, medium, big }` wallet safely into `coins`
+  if (typeof obj['coins'] !== 'number' && obj['tokens'] && typeof obj['tokens'] === 'object') {
+    const t = obj['tokens'] as Record<string, unknown>;
+    const s = typeof t['small'] === 'number' && Number.isFinite(t['small']) ? Math.max(0, Math.floor(t['small'])) : 0;
+    const m = typeof t['medium'] === 'number' && Number.isFinite(t['medium']) ? Math.max(0, Math.floor(t['medium'])) : 0;
+    const b = typeof t['big'] === 'number' && Number.isFinite(t['big']) ? Math.max(0, Math.floor(t['big'])) : 0;
+    obj['coins'] = s + m * 3 + b * 6;
+    delete obj['tokens'];
+  }
+  if (typeof obj['islandSeed'] !== 'number') {
+    obj['islandSeed'] = Math.max(1, Math.floor(Math.random() * 2_000_000_000));
+  }
+  if (typeof obj['chestProgress'] !== 'number') {
+    obj['chestProgress'] = 0;
+  }
+  if (typeof obj['chestsOpened'] !== 'number') {
+    obj['chestsOpened'] = 0;
+  }
+  return obj;
+}
+
+function migrateLegacyPrivateTasks(data: unknown): unknown {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return data;
+  }
+  const obj = { ...(data as Record<string, unknown>) };
+  if (Array.isArray(obj['customTasks'])) {
+    obj['customTasks'] = obj['customTasks'].map((item) => {
+      if (item && typeof item === 'object' && !Array.isArray(item)) {
+        const clean = { ...(item as Record<string, unknown>) };
+        delete clean['defaultDifficulty'];
+        return clean;
+      }
+      return item;
+    });
+  }
+  return obj;
+}
+
 function tryParseValidated<T>(
   raw: string | null,
-  parseFn: (data: unknown) => { success: true; data: T } | { success: false }
+  parseFn: (data: unknown) => { success: true; data: T } | { success: false },
+  migrateFn?: (data: unknown) => unknown
 ): T | null {
   if (!raw || raw.length > 220_000) {
     return null;
@@ -92,7 +139,8 @@ function tryParseValidated<T>(
   try {
     const parsed = JSON.parse(raw) as unknown;
     const sanitized = sanitizeJsonValue(parsed);
-    const result = parseFn(sanitized);
+    const normalized = migrateFn ? migrateFn(sanitized) : sanitized;
+    const result = parseFn(normalized);
     return result.success ? result.data : null;
   } catch {
     return null;
@@ -109,16 +157,20 @@ export function loadProgress(
   backend: StorageBackend,
   nowMs = Date.now()
 ): LoadResult<GameProgress> {
-  const primary = tryParseValidated(backend.getItem(PROGRESS_KEY), (d) =>
-    GameProgressSchema.safeParse(d)
+  const primary = tryParseValidated(
+    backend.getItem(PROGRESS_KEY),
+    (d) => GameProgressSchema.safeParse(d),
+    migrateLegacyProgress
   );
   if (primary) {
     return { data: primary, recoveredFromBackup: false, wasCorrupted: false };
   }
 
   const hasPrimaryRaw = backend.getItem(PROGRESS_KEY) !== null;
-  const backup = tryParseValidated(backend.getItem(PROGRESS_BACKUP_KEY), (d) =>
-    GameProgressSchema.safeParse(d)
+  const backup = tryParseValidated(
+    backend.getItem(PROGRESS_BACKUP_KEY),
+    (d) => GameProgressSchema.safeParse(d),
+    migrateLegacyProgress
   );
   if (backup) {
     return {
@@ -146,16 +198,20 @@ export function saveProgress(
 }
 
 export function loadPrivateTasks(backend: StorageBackend): LoadResult<PrivateTasks> {
-  const primary = tryParseValidated(backend.getItem(PRIVATE_TASKS_KEY), (d) =>
-    PrivateTasksSchema.safeParse(d)
+  const primary = tryParseValidated(
+    backend.getItem(PRIVATE_TASKS_KEY),
+    (d) => PrivateTasksSchema.safeParse(d),
+    migrateLegacyPrivateTasks
   );
   if (primary) {
     return { data: primary, recoveredFromBackup: false, wasCorrupted: false };
   }
 
   const hasPrimaryRaw = backend.getItem(PRIVATE_TASKS_KEY) !== null;
-  const backup = tryParseValidated(backend.getItem(PRIVATE_TASKS_BACKUP_KEY), (d) =>
-    PrivateTasksSchema.safeParse(d)
+  const backup = tryParseValidated(
+    backend.getItem(PRIVATE_TASKS_BACKUP_KEY),
+    (d) => PrivateTasksSchema.safeParse(d),
+    migrateLegacyPrivateTasks
   );
   if (backup) {
     return {
